@@ -184,6 +184,30 @@ describe('callable value flow', () => {
     90_000,
   );
 
+  it.each([
+    {
+      extension: 'py',
+      source: 'def f(x):\n    return x\n\n\ndef caller(v):\n    return f(v)(2)\n',
+    },
+    {
+      extension: 'ts',
+      source:
+        'export function f(x: number) {\n  return (y: number) => x + y;\n}\n\nexport function caller(v: number) {\n  return f(v)(2);\n}\n',
+    },
+    {
+      extension: 'js',
+      source:
+        'function f(x) {\n  return (y) => x + y;\n}\n\nfunction caller(v) {\n  return f(v)(2);\n}\nmodule.exports = { caller };\n',
+    },
+  ])(
+    'keeps the call to f when its result is called with a variable argument ($extension)',
+    async ({ extension, source }) => {
+      const result = await runSource(extension, source);
+      expect(callsFrom(result, 'caller').map(({ target }) => target)).toContain('f');
+    },
+    90_000,
+  );
+
   it('keeps template-first Vue source coordinates unverified', async () => {
     const fixture = PROVIDER_FLOW_CASES.find(({ extension }) => extension === 'vue');
     assert.isDefined(fixture);

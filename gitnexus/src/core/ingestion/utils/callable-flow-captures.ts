@@ -181,6 +181,8 @@ interface OperandSyntax {
   readonly directDesignator: boolean;
   readonly callableReference: boolean;
   readonly anonymousCallable: boolean;
+  /** The operand is a call's result (`f(v)` in `f(v)(2)`), not a name. */
+  readonly callResult?: true;
   readonly expressionKind:
     | 'binding'
     | 'callable-designator'
@@ -1065,8 +1067,12 @@ function emitCallFacts(
     directCallMemberParts(call, valueBindings, options) ??
     memberParts(calleeNode, valueBindings, options);
   const callee = operandSyntax(calleeNode, options, false, undefined, valueBindings);
+  // `f(v)(2)` invokes what `f(v)` returns: `v` is that call's argument, not a
+  // binding the outer call invokes.
   const calleeIsValueBinding =
-    callee !== undefined && isVisibleValueBinding(call, callee.name, valueBindings, options);
+    callee !== undefined &&
+    callee.callResult !== true &&
+    isVisibleValueBinding(call, callee.name, valueBindings, options);
   // A direct callee NAME exists only when the call spells its callee as a
   // designator (`f(x)`, `ns.f(x)`). A receiver-less member (Zig's decl
   // literal `.init(x)`, whose receiver is an inferred type) or a computed
@@ -1461,6 +1467,7 @@ function operandSyntax(
     indirection,
     addressOf,
     ...(isQualified ? { qualifiedName: node.text } : {}),
+    ...(options.callNodeTypes.has(node.type) ? { callResult: true as const } : {}),
     directDesignator:
       options.identifierNodeTypes.has(node.type) ||
       (!isQualified && singleNameText === id.text) ||

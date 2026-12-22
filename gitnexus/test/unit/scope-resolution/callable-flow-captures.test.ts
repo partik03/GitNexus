@@ -102,6 +102,16 @@ describe('synthesizeCallableFlowCaptures (shared synthesizer, #2522)', () => {
     expect(byTag(facts, '@callable-flow.copy')).toEqual([]);
   });
 
+  it('does not invoke an argument of a call whose result is called', () => {
+    const chained = factsFor('function f(x) { return x; }\nfunction a(v) { return f(v)(2); }\n');
+    expect(byTag(chained, '@callable-flow.invoke')).toEqual([]);
+
+    const factory = factsFor('function a(get) { return get()(1); }\n');
+    expect(byTag(factory, '@callable-flow.invoke')).toMatchObject([
+      { '@callable-flow.callee': 'get', '@callable-flow.arity': '0' },
+    ]);
+  });
+
   it('suppresses bare-name sources entirely under bareNamesAreCalls (#2522 Ruby fix)', () => {
     const src = 'function target() {}\nconst h = target;\n';
     const withDefault = factsFor(src);
